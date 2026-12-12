@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#1b1640">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Συναισθηματάκια</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; overflow: hidden; }
+  body {
+    font-family: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: radial-gradient(circle at 50% 0%, #3b2a7a 0%, #1b1640 60%, #120e2b 100%);
+    color: #fff; user-select: none; -webkit-user-select: none; touch-action: none;
+  }
+  #app {
+    position: relative; max-width: 480px; height: 100dvh; margin: 0 auto;
+    display: flex; flex-direction: column;
+    padding: max(8px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom));
+  }
+  /* HUD */
+  #hud { display: flex; align-items: center; gap: 8px; }
+  .stat { background: rgba(255,255,255,.08); border-radius: 16px; padding: 6px 12px; text-align: center; min-width: 74px; }
+  .stat .lbl { display: block; font-size: 11px; opacity: .7; letter-spacing: .5px; }
+  .stat b { font-size: 22px; display: inline-block; transition: transform .15s; }
+  .stat b.bump { transform: scale(1.3); }
+  #hud .spacer { flex: 1; }
+  #nextBox { display: flex; align-items: center; gap: 6px; }
+  #next { width: 30px; height: 56px; }
+  .icon { background: rgba(255,255,255,.1); border: 0; color: #fff; width: 44px; height: 44px; border-radius: 14px; font-size: 20px; cursor: pointer; }
+  #lvlbar { height: 8px; background: rgba(255,255,255,.08); border-radius: 8px; margin: 8px 2px 4px; overflow: hidden; }
+  #lvlfill { height: 100%; width: 0; background: linear-gradient(90deg,#FFC93C,#FF7AB6); border-radius: 8px; transition: width .3s; }
+  #boardWrap { position: relative; flex: 1; min-height: 0; }
+  #board { position: absolute; inset: 0; width: 100%; height: 100%; }
+  /* Controls */
+  #controls { display: flex; gap: 8px; margin-top: 8px; }
+  #controls button {
+    flex: 1; height: 68px; border: 0; border-radius: 20px; font-size: 30px; color: #fff; cursor: pointer;
+    background: linear-gradient(180deg, rgba(255,255,255,.18), rgba(255,255,255,.08));
+    box-shadow: 0 4px 0 rgba(0,0,0,.25); transition: transform .06s;
+  }
+  #controls button:active, #controls button.pressed { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,.25); }
+  #breathBtn { position: relative; overflow: hidden; --fill: 0%; }
+  #breathBtn::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: var(--fill); background: rgba(76,217,160,.45); transition: height .3s; }
+  #breathBtn span { position: relative; }
+  #breathBtn.ready { animation: glow 1s ease-in-out infinite alternate; background: linear-gradient(180deg,#4CD9A0,#25B37A); }
+  @keyframes glow { from { box-shadow: 0 4px 0 rgba(0,0,0,.25), 0 0 0 rgba(76,217,160,.0); } to { box-shadow: 0 4px 0 rgba(0,0,0,.25), 0 0 22px rgba(76,217,160,.9); } }
+  /* Overlays */
+  .overlay {
+    position: absolute; inset: 0; display: none; align-items: center; justify-content: center; z-index: 10;
+    background: rgba(18,14,43,.72); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); padding: 20px;
+  }
+  .overlay.show { display: flex; animation: fadeIn .25s; }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  .card {
+    width: 100%; max-width: 380px; background: linear-gradient(180deg,#2d2366,#221a50); border-radius: 28px;
+    padding: 24px 20px; text-align: center; box-shadow: 0 20px 60px rgba(0,0,0,.5); animation: pop .35s cubic-bezier(.2,1.6,.4,1);
+    max-height: 100%; overflow-y: auto;
+  }
+  @keyframes pop { from { transform: scale(.8); } to { transform: scale(1); } }
+  h1 { font-size: 34px; margin: 10px 0 6px; background: linear-gradient(90deg,#FFC93C,#FF7AB6,#A77BFF); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  h2 { font-size: 26px; margin: 6px 0; }
+  .sub { opacity: .85; font-size: 16px; line-height: 1.4; margin-bottom: 16px; }
+  .big, .mid {
+    display: block; width: 100%; border: 0; color: #fff; cursor: pointer; font-family: inherit; font-weight: 800;
+    border-radius: 20px; margin-top: 10px; box-shadow: 0 5px 0 rgba(0,0,0,.3);
+  }
+  .big { font-size: 26px; padding: 16px; background: linear-gradient(180deg,#FF7AB6,#E2468F); }
+  .mid { font-size: 18px; padding: 12px; background: rgba(255,255,255,.12); }
+  .big:active, .mid:active { transform: translateY(3px); box-shadow: 0 2px 0 rgba(0,0,0,.3); }
+  .faces { display: flex; justify-content: center; gap: 6px; }
+  .faces canvas { width: 52px; height: 52px; animation: bob 1.4s ease-in-out infinite; }
+  @keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+  .best { margin-top: 14px; opacity: .8; }
+  .lvlup { font-size: 30px; font-weight: 900; color: #FFC93C; }
+  #tipFace { width: 110px; height: 110px; margin: 8px auto 0; display: block; }
+  #tipText { font-size: 18px; line-height: 1.45; margin: 10px 0; }
+  .new { color: #4CD9A0; font-weight: 800; }
+  .sumgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 14px 0; }
+  .sumgrid div { background: rgba(255,255,255,.08); border-radius: 14px; padding: 8px; }
+  .sumgrid small { display: block; opacity: .7; font-size: 12px; }
+  .sumgrid b { font-size: 22px; }
+  .record { color: #FFC93C; font-weight: 900; font-size: 20px; animation: bob 1s infinite; }
+  #breakMsg { margin-top: 8px; font-size: 15px; opacity: .9; line-height: 1.4; }
+  .stickgrid { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; margin: 14px 0; }
+  .stk { background: rgba(255,255,255,.08); border-radius: 16px; padding: 10px 4px; }
+  .stk .ic { font-size: 34px; display: block; }
+  .stk .nm { font-size: 12px; font-weight: 800; display: block; margin-top: 4px; }
+  .stk .ds { font-size: 10px; opacity: .7; display: block; margin-top: 2px; }
+  .stk.locked .ic { filter: grayscale(1) brightness(.4); }
+  .stk.fresh { outline: 3px solid #FFC93C; }
+  #overStickers { font-size: 32px; letter-spacing: 4px; min-height: 0; }
+  #toast {
+    position: absolute; left: 50%; top: 120px; transform: translate(-50%,-150%); z-index: 20; pointer-events: none;
+    background: linear-gradient(90deg,#FFC93C,#FF9F43); color: #3a2400; font-weight: 900; padding: 10px 18px;
+    border-radius: 999px; box-shadow: 0 8px 24px rgba(0,0,0,.4); opacity: 0; transition: transform .35s cubic-bezier(.2,1.6,.4,1), opacity .25s; white-space: nowrap;
+  }
+  #toast.show { transform: translate(-50%,0); opacity: 1; }
+  @media (prefers-reduced-motion: reduce) {
+    .faces canvas, .record, #breathBtn.ready { animation: none; }
+    .card { animation: none; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="hud">
+    <div class="stat"><span class="lbl">ΠΟΝΤΟΙ</span><b id="score">0</b></div>
+    <div class="stat"><span class="lbl">ΕΠΙΠΕΔΟ</span><b id="level">1</b></div>
+    <div class="stat" id="nextBox"><span class="lbl">ΕΠΟΜ.</span><canvas id="next" width="60" height="112"></canvas></div>
+    <div class="spacer"></div>
+    <button class="icon" id="muteBtn" aria-label="Ήχος">🔊</button>
+    <button class="icon" id="pauseBtn" aria-label="Παύση">⏸</button>
+  </header>
+  <div id="lvlbar"><div id="lvlfill"></div></div>
+  <div id="boardWrap"><canvas id="board"></canvas></div>
+  <div id="controls">
+    <button data-act="left" aria-label="Αριστερά">◀</button>
+    <button data-act="rotate" aria-label="Γύρισμα">⟳</button>
+    <button data-act="right" aria-label="Δεξιά">▶</button>
+    <button data-act="drop" aria-label="Κάτω">⬇</button>
+    <button data-act="breath" id="breathBtn" aria-label="Ανάσα"><span>🌬️</span></button>
+  </div>
+
+  <!-- Start -->
+  <div class="overlay show" id="startOv"><div class="card">
+    <div class="faces" id="startFaces"></div>
+    <h1>Συναισθηματάκια</h1>
+    <p class="sub">Ένωσε <b>3 ίδια</b> συναισθήματα<br>για να τα κάνεις να λάμψουν! ✨</p>
+    <button class="big" id="playBtn">▶ Παίξε</button>
+    <button class="mid" id="stickBtn">🏅 Αυτοκόλλητα <span id="stickCount"></span></button>
+    <div class="best">🏆 Ρεκόρ: <b id="bestStart">0</b></div>
+  </div></div>
+
+  <!-- Level-up tip -->
+  <div class="overlay" id="tipOv"><div class="card">
+    <div class="lvlup">Επίπεδο <span id="tipLevel">2</span>! ⭐</div>
+    <canvas id="tipFace" width="220" height="220"></canvas>
+    <h2 id="tipName"></h2>
+    <p id="tipText"></p>
+    <p id="tipNew" class="new"></p>
+    <button class="big" id="tipBtn">Συνέχεια ▶</button>
+  </div></div>
+
+  <!-- Game over -->
+  <div class="overlay" id="overOv"><div class="card">
+    <h2>Μπράβο σου! 🎉</h2>
+    <div id="newRecord" class="record">🏆 Νέο ρεκόρ!</div>
+    <div class="sumgrid">
+      <div><small>Πόντοι</small><b id="sumScore">0</b></div>
+      <div><small>Επίπεδο</small><b id="sumLevel">1</b></div>
+      <div><small>Καλύτερη αλυσίδα</small><b id="sumChain">0</b></div>
+      <div><small>Ρεκόρ</small><b id="sumBest">0</b></div>
+    </div>
+    <div id="overStickers"></div>
+    <p id="breakMsg"></p>
+    <button class="big" id="againBtn">↻ Ξανά</button>
+    <button class="mid" id="homeBtn">🏠 Αρχή</button>
+  </div></div>
+
+  <!-- Stickers -->
+  <div class="overlay" id="stickOv"><div class="card">
+    <h2>🏅 Τα αυτοκόλλητά μου</h2>
+    <div class="stickgrid" id="stickGrid"></div>
+    <button class="mid" id="stickClose">Κλείσιμο</button>
+  </div></div>
+
+  <!-- Pause -->
+  <div class="overlay" id="pauseOv"><div class="card">
+    <h2>⏸ Παύση</h2>
+    <p class="sub">Πάρε μια ανάσα... 🌬️</p>
+    <button class="big" id="resumeBtn">▶ Συνέχεια</button>
+    <button class="mid" id="quitBtn">🏠 Αρχή</button>
+  </div></div>
+
+  <div id="toast"></div>
+</div>
+
+<script>
+(() => {
+'use strict';
+
+// ---------- Config ----------
+const COLS = 6, ROWS = 12, LEVEL_GOAL = 20, MATCH = 3;
+const EMO = [
+  { name: 'Χαρά',   color: '#FFC93C', dark: '#D9A21A', tips: [
+    'Η χαρά μεγαλώνει όταν τη μοιράζεσαι! Πες σε κάποιον κάτι ωραίο που σου συνέβη σήμερα.',
+    'Ένα χαμόγελο είναι μεταδοτικό: όταν χαμογελάς σε κάποιον, συνήθως σου χαμογελάει κι εκείνος!' ] },
+  { name: 'Λύπη',   color: '#4DA3FF', dark: '#2B7FD9', tips: [
+    'Είναι εντάξει να λυπάσαι. Μια αγκαλιά ή μια κουβέντα με κάποιον που αγαπάς βοηθάει πολύ.',
+    'Το κλάμα δεν είναι αδυναμία· είναι ο τρόπος του σώματος να βγάλει έξω τη λύπη.' ] },
+  { name: 'Θυμός',  color: '#FF5C5C', dark: '#D93636', tips: [
+    'Όταν θυμώνεις, μέτρα αργά ως το 5 και πάρε μια βαθιά ανάσα. Ο θυμός περνάει!',
+    'Πες τι νιώθεις με λόγια: «Θύμωσα γιατί...». Οι λέξεις ηρεμούν τον θυμό.' ] },
+  { name: 'Φόβος',  color: '#A77BFF', dark: '#7F52DE', tips: [
+    'Όλοι φοβούνται κάποιες φορές. Θάρρος σημαίνει να προσπαθείς ακόμα κι όταν φοβάσαι.',
+    'Ο φόβος μικραίνει όταν τον λες σε κάποιον που εμπιστεύεσαι.' ] },
+  { name: 'Ηρεμία', color: '#4CD9A0', dark: '#25B37A', tips: [
+    'Κλείσε τα μάτια και άκου 3 ήχους γύρω σου. Αυτό λέγεται ενσυνειδητότητα!',
+    'Φούσκωσε την κοιλιά σου σαν μπαλόνι με μια αργή ανάσα και ξεφούσκωσέ την σιγά σιγά.' ] },
+];
+const STICKERS = [
+  { id: 'first',  ic: '🌱', nm: 'Πρώτο βήμα',   ds: 'Πρώτη ένωση' },
+  { id: 'chain2', ic: '⚡', nm: 'Αλυσίδα',      ds: 'Αλυσίδα x2' },
+  { id: 'chain3', ic: '🌈', nm: 'Ουράνιο τόξο', ds: 'Αλυσίδα x3' },
+  { id: 'chain4', ic: '🚀', nm: 'Πύραυλος',     ds: 'Αλυσίδα x4' },
+  { id: 'big5',   ic: '💎', nm: 'Διαμάντι',     ds: 'Ομάδα 5+' },
+  { id: 'breath', ic: '🌬️', nm: 'Βαθιά ανάσα',  ds: 'Χρήση Ανάσας' },
+  { id: 'lvl3',   ic: '⭐', nm: 'Αστέρι',       ds: 'Επίπεδο 3' },
+  { id: 'lvl5',   ic: '🏆', nm: 'Πρωταθλητής',  ds: 'Επίπεδο 5' },
+  { id: 'lvl8',   ic: '👑', nm: 'Βασιλιάς',     ds: 'Επίπεδο 8' },
+  { id: 'pts1k',  ic: '🎈', nm: 'Μπαλόνι',      ds: '1.000 πόντοι' },
+  { id: 'pts5k',  ic: '🎉', nm: 'Γιορτή',       ds: '5.000 πόντοι' },
+  { id: 'allemo', ic: '🎨', nm: 'Όλα τα χρώματα', ds: 'Και τα 5 συναισθήματα' },
+];
+
+const $ = id => document.getElementById(id);
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ---------- Storage ----------
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('synais_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('synais_' + k, JSON.stringify(v)); } catch (e) {} },
+};
+let best = store.get('best', 0);
+const owned = new Set(store.get('stickers', []));
+let muted = store.get('muted', false);
+const sessionStart = Date.now();
+
+// ---------- Pure logic ----------
+const emptyGrid = () => Array.from({ length: ROWS }, () => Array(COLS).fill(-1));
+
+function findGroups(g) {
+  const seen = Array.from({ length: ROWS }, () => Array(COLS).fill(false));
+  const groups = [];
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    if (g[r][c] < 0 || seen[r][c]) continue;
+    const t = g[r][c], cells = [], stack = [[r, c]];
+    seen[r][c] = true;
+    while (stack.length) {
+      const [y, x] = stack.pop();
+      cells.push({ r: y, c: x });
+      for (const [dy, dx] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+        const ny = y + dy, nx = x + dx;
+        if (ny >= 0 && ny < ROWS && nx >= 0 && nx < COLS && !seen[ny][nx] && g[ny][nx] === t) {
+          seen[ny][nx] = true; stack.push([ny, nx]);
+        }
+      }
+    }
+    if (cells.length >= MATCH) groups.push({ type: t, cells });
+  }
+  return groups;
+}
+
+// Drops every tile down; returns moves (destination + distance) for animation.
+function applyGravity(g) {
+  const moves = [];
+  for (let c = 0; c < COLS; c++) {
+    let w = ROWS - 1;
+    for (let r = ROWS - 1; r >= 0; r--) {
+      if (g[r][c] >= 0) {
+        if (w !== r) { g[w][c] = g[r][c]; g[r][c] = -1; moves.push({ r: w, c, d: w - r }); }
+        w--;
+      }
+    }
+  }
+  return moves;
+}
+
+const ROT = [[-1, 0], [0, 1], [1, 0], [0, -1]];
+function pieceCells(p) {
+  const [dr, dc] = ROT[p.rot];
+  return [{ r: p.r, c: p.c, t: p.a }, { r: p.r + dr, c: p.c + dc, t: p.b }];
+}
+
+// ---------- Audio ----------
+let ac = null;
+function initAudio() {
+  if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+  if (ac && ac.state === 'suspended') ac.resume();
+}
+function tone(freq, dur = .12, type = 'sine', vol = .1, when = 0) {
+  if (muted || !ac) return;
+  const t = ac.currentTime + when, o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + dur + .02);
+}
+const st = n => Math.pow(2, n / 12);
+const sfx = {
+  move()   { tone(340, .05, 'square', .025); },
+  rotate() { tone(560, .07, 'triangle', .06); },
+  lock()   { tone(170, .1, 'triangle', .1); },
+  drop()   { tone(120, .16, 'sine', .18); },
+  clear(ch) { const b = 440 * st(Math.min(ch - 1, 7) * 2); [0, 4, 7, 12].forEach((s, i) => tone(b * st(s), .2, 'triangle', .1, i * .05)); },
+  level()  { [0, 4, 7, 12, 16, 19].forEach((s, i) => tone(523 * st(s), .26, 'square', .05, i * .09)); },
+  sticker(){ [0, 7, 12, 19].forEach((s, i) => tone(880 * st(s), .16, 'sine', .07, i * .06)); },
+  over()   { [0, -3, -7, -12].forEach((s, i) => tone(330 * st(s), .32, 'triangle', .1, i * .16)); },
+  breath() { tone(220, 1.4, 'sine', .08); tone(330, 1.4, 'sine', .05, .15); },
+};
+
+// ---------- Drawing helpers ----------
+function rr(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+function drawFace(ctx, t, cx, cy, s) {
+  const k = s / 100, ink = '#2a1f3d';
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = 6 * k; ctx.strokeStyle = ink; ctx.fillStyle = ink;
+  const dot = (x, y, r, col) => { ctx.fillStyle = col || ink; ctx.beginPath(); ctx.arc(cx + x, cy + y, r, 0, Math.PI * 2); ctx.fill(); };
+  const ex = 17 * k, ey = -8 * k;
+  switch (t) {
+    case 0: // joy
+      dot(-ex, ey, 6 * k); dot(ex, ey, 6 * k);
+      ctx.beginPath(); ctx.arc(cx, cy + 2 * k, 18 * k, .15 * Math.PI, .85 * Math.PI); ctx.stroke();
+      dot(-29 * k, 8 * k, 6 * k, 'rgba(255,110,110,.5)'); dot(29 * k, 8 * k, 6 * k, 'rgba(255,110,110,.5)');
+      break;
+    case 1: // sadness
+      dot(-ex, ey, 6 * k); dot(ex, ey, 6 * k);
+      ctx.beginPath(); ctx.arc(cx, cy + 30 * k, 14 * k, 1.2 * Math.PI, 1.8 * Math.PI); ctx.stroke();
+      ctx.fillStyle = '#d6efff'; ctx.beginPath();
+      ctx.moveTo(cx + ex, cy + ey + 7 * k);
+      ctx.quadraticCurveTo(cx + ex + 8 * k, cy + ey + 20 * k, cx + ex, cy + ey + 22 * k);
+      ctx.quadraticCurveTo(cx + ex - 8 * k, cy + ey + 20 * k, cx + ex, cy + ey + 7 * k); ctx.fill();
+      break;
+    case 2: // anger
+      ctx.beginPath(); ctx.moveTo(cx - ex - 10 * k, ey + cy - 13 * k); ctx.lineTo(cx - ex + 8 * k, cy + ey - 5 * k); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(cx + ex + 10 * k, ey + cy - 13 * k); ctx.lineTo(cx + ex - 8 * k, cy + ey - 5 * k); ctx.stroke();
+      dot(-ex, ey + 3 * k, 5.5 * k); dot(ex, ey + 3 * k, 5.5 * k);
+      ctx.beginPath(); ctx.arc(cx, cy + 28 * k, 12 * k, 1.25 * Math.PI, 1.75 * Math.PI); ctx.stroke();
+      break;
+    case 3: // fear
+      dot(-ex, ey, 10 * k, '#fff'); dot(ex, ey, 10 * k, '#fff');
+      dot(-ex, ey + 1 * k, 4.5 * k); dot(ex, ey + 1 * k, 4.5 * k);
+      ctx.beginPath(); ctx.ellipse(cx, cy + 17 * k, 7 * k, 9 * k, 0, 0, Math.PI * 2); ctx.stroke();
+      break;
+    case 4: // calm
+      ctx.beginPath(); ctx.arc(cx - ex, cy + ey - 2 * k, 7 * k, .1 * Math.PI, .9 * Math.PI); ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx + ex, cy + ey - 2 * k, 7 * k, .1 * Math.PI, .9 * Math.PI); ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx, cy + 6 * k, 11 * k, .2 * Math.PI, .8 * Math.PI); ctx.stroke();
+      dot(-29 * k, 8 * k, 5 * k, 'rgba(255,255,255,.35)'); dot(29 * k, 8 * k, 5 * k, 'rgba(255,255,255,.35)');
+      break;
+  }
+}
+function drawTile(ctx, t, x, y, s, alpha = 1, flash = 0, scale = 1) {
+  const e = EMO[t];
+  ctx.save(); ctx.globalAlpha = alpha;
+  if (scale !== 1) { ctx.translate(x + s / 2, y + s / 2); ctx.scale(scale, scale); ctx.translate(-x - s / 2, -y - s / 2); }
+  const p = s * .05, r = s * .24, w = s - 2 * p;
+  rr(ctx, x + p, y + p, w, w, r); ctx.fillStyle = e.dark; ctx.fill();
+  rr(ctx, x + p, y + p, w, w - s * .07, r); ctx.fillStyle = e.color; ctx.fill();
+  rr(ctx, x + s * .2, y + s * .12, s * .34, s * .1, s * .05); ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fill();
+  drawFace(ctx, t, x + s / 2, y + s / 2, s);
+  if (flash > 0) { rr(ctx, x + p, y + p, w, w, r); ctx.fillStyle = `rgba(255,255,255,${flash})`; ctx.fill(); }
+  ctx.restore();
+}
+
+// ---------- Canvas setup ----------
+const cv = $('board'), ctx = cv.getContext('2d');
+let dpr = 1, cw = 0, ch = 0, cell = 30, ox = 0, oy = 0;
+function resize() {
+  const rect = $('boardWrap').getBoundingClientRect();
+  dpr = Math.min(2, window.devicePixelRatio || 1);
+  cw = rect.width; ch = rect.height;
+  cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr);
+  cell = Math.floor(Math.min((cw - 12) / COLS, (ch - 12) / ROWS));
+  ox = Math.round((cw - cell * COLS) / 2); oy = Math.round((ch - cell * ROWS) / 2);
+}
+window.addEventListener('resize', resize);
+
+// ---------- Game state ----------
+let grid = emptyGrid(), offs = emptyGrid().map(r => r.fill(0));
+let piece = null, nextP = null, state = 'start', phase = '';
+let score = 0, level = 1, levelCleared = 0, chain = 0, maxChain = 0;
+let fallT = 0, flashGroups = null, flashT = 0, breath = 0, slowT = 0, shakeT = 0, time = 0;
+let emoGame = [0,0,0,0,0], emoLevel = [0,0,0,0,0], newStickers = [];
+let particles = [], floats = [];
+let pausedFrom = null;
+
+const typeCount = () => level < 3 ? 4 : 5;
+function randPair() {
+  const n = typeCount(), a = Math.floor(Math.random() * n);
+  const b = Math.random() < .2 ? a : Math.floor(Math.random() * n);
+  return { a, b };
+}
+const fallInterval = () => Math.max(.14, .9 - (level - 1) * .07);
+function fits(p) {
+  return pieceCells(p).every(({ r, c }) => c >= 0 && c < COLS && r < ROWS && (r < 0 || grid[r][c] < 0));
+}
+
+function newGame() {
+  grid = emptyGrid(); offs = emptyGrid().map(r => r.fill(0));
+  score = 0; level = 1; levelCleared = 0; chain = 0; maxChain = 0; breath = 0; slowT = 0;
+  emoGame = [0,0,0,0,0]; emoLevel = [0,0,0,0,0]; newStickers = []; particles = []; floats = [];
+  nextP = randPair();
+  hideAll();
+  state = 'play';
+  spawn();
+  updateHUD();
+}
+
+function spawn() {
+  piece = { r: 1, c: 2, rot: 0, a: nextP.a, b: nextP.b };
+  nextP = randPair();
+  drawNext();
+  fallT = 0;
+  if (!fits(piece)) gameOver();
+}
+
+function move(dc) {
+  if (state !== 'play' || !piece) return;
+  const p = { ...piece, c: piece.c + dc };
+  if (fits(p)) { piece = p; sfx.move(); }
+}
+function rotate() {
+  if (state !== 'play' || !piece) return;
+  const base = { ...piece, rot: (piece.rot + 1) % 4 };
+  for (const [dr, dc] of [[0, 0], [0, -1], [0, 1], [-1, 0]]) {
+    const p = { ...base, r: base.r + dr, c: base.c + dc };
+    if (fits(p)) { piece = p; sfx.rotate(); return; }
+  }
+}
+function softDrop() {
+  if (state !== 'play' || !piece) return;
+  const p = { ...piece, r: piece.r + 1 };
+  if (fits(p)) { piece = p; fallT = 0; score += 1; updateHUD(); } else lock();
+}
+function hardDrop() {
+  if (state !== 'play' || !piece) return;
+  let n = 0;
+  while (fits({ ...piece, r: piece.r + 1 })) { piece.r++; n++; }
+  score += n * 2; sfx.drop(); shake(.12);
+  lock();
+}
+function useBreath() {
+  if (state !== 'play' || breath < 100) return;
+  breath = 0; slowT = 10; sfx.breath(); unlock('breath');
+  floatText(ox + cell * COLS / 2, oy + cell * ROWS * .35, 'Βαθιά ανάσα... 🌬️', '#4CD9A0', 26);
+  updateHUD();
+}
+
+function lock() {
+  const cells = pieceCells(piece);
+  piece = null;
+  for (const { r, c, t } of cells) {
+    if (r < 0) { gameOver(); return; }
+    grid[r][c] = t;
+  }
+  sfx.lock();
+  state = 'resolve';
+  chain = 0;
+  startSettle();
+}
+
+function startSettle() {
+  for (const m of applyGravity(grid)) offs[m.r][m.c] = m.d;
+  phase = 'settle';
+}
+
+function checkMatches() {
+  const groups = findGroups(grid);
+  if (!groups.length) { afterResolve(); return; }
+  chain++; maxChain = Math.max(maxChain, chain);
+  flashGroups = groups; flashT = .3; phase = 'flash';
+  sfx.clear(chain);
+}
+
+function clearFlash() {
+  let total = 0;
+  for (const g of flashGroups) {
+    const n = g.cells.length;
+    const pts = Math.round((n * 10 + Math.max(0, n - MATCH) * 20) * chain * (1 + (level - 1) * .5));
+    score += pts; total += n;
+    let sx = 0, sy = 0;
+    for (const { r, c } of g.cells) {
+      grid[r][c] = -1;
+      const px = ox + (c + .5) * cell, py = oy + (r + .5) * cell;
+      sx += px; sy += py;
+      burst(px, py, EMO[g.type].color, reduceMotion ? 3 : 9);
+    }
+    floatText(sx / n, sy / n, '+' + pts, '#fff', 22);
+    emoGame[g.type] += n; emoLevel[g.type] += n;
+    unlock('first');
+    if (n >= 5) unlock('big5');
+  }
+  levelCleared += total;
+  breath = Math.min(100, breath + total * 3);
+  if (chain >= 2) {
+    floatText(ox + cell * COLS / 2, oy + cell * ROWS * .4, `Αλυσίδα x${chain}!`, '#FFC93C', 30 + chain * 2);
+    shake(.1 + chain * .05);
+    unlock('chain2');
+    if (chain >= 3) unlock('chain3');
+    if (chain >= 4) unlock('chain4');
+  }
+  if (emoGame.every(v => v > 0)) unlock('allemo');
+  flashGroups = null;
+  updateHUD();
+  startSettle();
+}
+
+function afterResolve() {
+  if (score >= 1000) unlock('pts1k');
+  if (score >= 5000) unlock('pts5k');
+  if (levelCleared >= LEVEL_GOAL) { levelUp(); return; }
+  state = 'play';
+  spawn();
+}
+
+function levelUp() {
+  level++; levelCleared -= LEVEL_GOAL;
+  if (level >= 3) unlock('lvl3');
+  if (level >= 5) unlock('lvl5');
+  if (level >= 8) unlock('lvl8');
+  sfx.level(); confetti();
+  // The tip is about the feeling the player cleared most this level.
+  let t = emoLevel.indexOf(Math.max(...emoLevel));
+  if (Math.max(...emoLevel) === 0) t = Math.floor(Math.random() * 5);
+  const e = EMO[t];
+  $('tipLevel').textContent = level;
+  $('tipName').textContent = e.name;
+  $('tipName').style.color = e.color;
+  $('tipText').textContent = e.tips[Math.floor(Math.random() * e.tips.length)];
+  $('tipNew').textContent = level === 3 ? '✨ Νέο συναίσθημα: Ηρεμία!' : '';
+  const fc = $('tipFace').getContext('2d');
+  fc.clearRect(0, 0, 220, 220); drawTile(fc, t, 10, 10, 200);
+  emoLevel = [0,0,0,0,0];
+  state = 'tip';
+  updateHUD();
+  setTimeout(() => { if (state === 'tip') show('tipOv'); }, 500);
+}
+
+function continueFromTip() {
+  if (state !== 'tip') return;
+  hideAll(); state = 'play'; spawn();
+}
+
+function gameOver() {
+  state = 'over'; piece = null;
+  const record = score > best;
+  if (record) { best = score; store.set('best', best); }
+  sfx.over(); shake(.3);
+  $('sumScore').textContent = score.toLocaleString('el-GR');
+  $('sumLevel').textContent = level;
+  $('sumChain').textContent = maxChain ? 'x' + maxChain : '—';
+  $('sumBest').textContent = best.toLocaleString('el-GR');
+  $('newRecord').style.display = record && score > 0 ? 'block' : 'none';
+  $('overStickers').textContent = newStickers.map(id => STICKERS.find(s => s.id === id).ic).join('');
+  const mins = (Date.now() - sessionStart) / 60000;
+  const cheers = ['Κάθε φορά γίνεσαι καλύτερος/η! 💪', 'Τέλεια προσπάθεια! 🌟', 'Τα συναισθήματα σε ευχαριστούν! 💛'];
+  $('breakMsg').textContent = mins > 20
+    ? 'Έπαιξες πάνω από 20 λεπτά. Ώρα για διάλειμμα: σήκω, τέντωσε τα χέρια σου και πιες λίγο νερό! 🙆💧'
+    : cheers[Math.floor(Math.random() * cheers.length)];
+  setTimeout(() => { if (state === 'over') show('overOv'); }, 700);
+}
+
+// ---------- Stickers ----------
+function unlock(id) {
+  if (owned.has(id)) return;
+  owned.add(id); store.set('stickers', [...owned]); newStickers.push(id);
+  const s = STICKERS.find(x => x.id === id);
+  toast(`${s.ic} Νέο αυτοκόλλητο: ${s.nm}!`);
+  sfx.sticker();
+}
+let toastQ = [], toastBusy = false;
+function toast(msg) { toastQ.push(msg); if (!toastBusy) nextToast(); }
+function nextToast() {
+  const m = toastQ.shift();
+  if (!m) { toastBusy = false; return; }
+  toastBusy = true;
+  const el = $('toast'); el.textContent = m; el.classList.add('show');
+  setTimeout(() => { el.classList.remove('show'); setTimeout(nextToast, 350); }, 1800);
+}
+function renderStickers() {
+  $('stickGrid').innerHTML = STICKERS.map(s => {
+    const has = owned.has(s.id);
+    return `<div class="stk ${has ? '' : 'locked'} ${newStickers.includes(s.id) ? 'fresh' : ''}">
+      <span class="ic">${has ? s.ic : '❔'}</span><span class="nm">${has ? s.nm : '???'}</span><span class="ds">${s.ds}</span></div>`;
+  }).join('');
+}
+
+// ---------- Effects ----------
+function shake(t) { if (!reduceMotion) shakeT = Math.max(shakeT, t); }
+function burst(x, y, color, n) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, sp = 80 + Math.random() * 220;
+    particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 80, life: .6 + Math.random() * .4, max: 1, color, size: 3 + Math.random() * 5 });
+  }
+}
+function confetti() {
+  const cols = EMO.map(e => e.color).concat('#FF7AB6', '#fff');
+  const n = reduceMotion ? 20 : 80;
+  for (let i = 0; i < n; i++) {
+    particles.push({ x: ox + Math.random() * cell * COLS, y: oy - 10, vx: (Math.random() - .5) * 120, vy: 60 + Math.random() * 200,
+      life: 1.6 + Math.random(), max: 2.6, color: cols[i % cols.length], size: 4 + Math.random() * 5, conf: true });
+  }
+}
+function floatText(x, y, text, color, size) { floats.push({ x, y, text, color, size, life: 1.1 }); }
+
+// ---------- HUD ----------
+let lastScore = -1;
+function updateHUD() {
+  if (score !== lastScore) {
+    const el = $('score'); el.textContent = score.toLocaleString('el-GR');
+    el.classList.add('bump'); setTimeout(() => el.classList.remove('bump'), 150);
+    lastScore = score;
+  }
+  $('level').textContent = level;
+  $('lvlfill').style.width = Math.min(100, levelCleared / LEVEL_GOAL * 100) + '%';
+  const bb = $('breathBtn');
+  bb.style.setProperty('--fill', breath + '%');
+  bb.classList.toggle('ready', breath >= 100);
+}
+function drawNext() {
+  const c = $('next').getContext('2d');
+  c.clearRect(0, 0, 60, 112);
+  if (!nextP) return;
+  drawTile(c, nextP.b, 2, 0, 56);
+  drawTile(c, nextP.a, 2, 56, 56);
+}
+
+// ---------- Overlays ----------
+const overlays = ['startOv', 'tipOv', 'overOv', 'stickOv', 'pauseOv'];
+function show(id) { overlays.forEach(o => $(o).classList.toggle('show', o === id)); }
+function hideAll() { overlays.forEach(o => $(o).classList.remove('show')); }
+function goHome() {
+  state = 'start'; piece = null;
+  $('bestStart').textContent = best.toLocaleString('el-GR');
+  $('stickCount').textContent = `(${owned.size}/${STICKERS.length})`;
+  show('startOv');
+}
+function pause() {
+  if (state !== 'play' && state !== 'resolve') return;
+  pausedFrom = state; state = 'paused'; show('pauseOv');
+}
+function resume() {
+  if (state !== 'paused') return;
+  state = pausedFrom; hideAll();
+}
+
+// ---------- Update / Render ----------
+function update(dt) {
+  time += dt;
+  if (shakeT > 0) shakeT = Math.max(0, shakeT - dt);
+  if (state === 'paused') return;
+
+  if (state === 'play' && piece) {
+    if (slowT > 0) slowT = Math.max(0, slowT - dt);
+    fallT += dt * (slowT > 0 ? .35 : 1);
+    if (fallT >= fallInterval()) {
+      fallT = 0;
+      const p = { ...piece, r: piece.r + 1 };
+      if (fits(p)) piece = p; else lock();
+    }
+  } else if (state === 'resolve') {
+    if (phase === 'settle') {
+      let moving = false;
+      for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+        if (offs[r][c] > 0) { offs[r][c] = Math.max(0, offs[r][c] - dt * 20); moving = true; }
+      }
+      if (!moving) checkMatches();
+    } else if (phase === 'flash') {
+      flashT -= dt;
+      if (flashT <= 0) clearFlash();
+    }
+  }
+
+  for (const p of particles) {
+    p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt;
+    p.vy += (p.conf ? 60 : 500) * dt;
+    if (p.conf) p.vx += Math.sin(time * 5 + p.y * .05) * 30 * dt;
+  }
+  particles = particles.filter(p => p.life > 0);
+  for (const f of floats) { f.life -= dt; f.y -= 40 * dt; }
+  floats = floats.filter(f => f.life > 0);
+}
+
+function render() {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, cw, ch);
+  let sx = 0, sy = 0;
+  if (shakeT > 0) { sx = (Math.random() - .5) * 16 * shakeT * 3; sy = (Math.random() - .5) * 16 * shakeT * 3; }
+  ctx.save(); ctx.translate(sx, sy);
+
+  const bw = cell * COLS, bh = cell * ROWS;
+  rr(ctx, ox - 6, oy - 6, bw + 12, bh + 12, 20);
+  ctx.fillStyle = slowT > 0 ? 'rgba(76,217,160,.12)' : 'rgba(255,255,255,.06)'; ctx.fill();
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    rr(ctx, ox + c * cell + cell * .1, oy + r * cell + cell * .1, cell * .8, cell * .8, cell * .2);
+    ctx.fillStyle = r < 2 ? 'rgba(255,92,92,.07)' : 'rgba(255,255,255,.035)'; ctx.fill();
+  }
+
+  // Breathing circle while "Ανάσα" is active
+  if (slowT > 0) {
+    const ph = (Math.sin(time * Math.PI / 2) + 1) / 2; // 4s cycle
+    const rad = cell * (1.2 + ph * 1.6);
+    ctx.save(); ctx.globalAlpha = .18 + ph * .12;
+    ctx.fillStyle = '#4CD9A0'; ctx.beginPath(); ctx.arc(ox + bw / 2, oy + bh / 2, rad, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.font = `800 ${Math.round(cell * .45)}px system-ui, sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(Math.sin(time * Math.PI / 2) > 0 ? 'Εισπνοή...' : 'Εκπνοή...', ox + bw / 2, oy + bh / 2);
+  }
+
+  const flashSet = new Set();
+  if (flashGroups) for (const g of flashGroups) for (const { r, c } of g.cells) flashSet.add(r * COLS + c);
+  const fl = flashGroups ? .35 + .35 * Math.sin(time * 40) : 0;
+  const pulse = flashGroups ? 1 + (.3 - flashT) * .5 : 1;
+
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    const t = grid[r][c];
+    if (t < 0) continue;
+    const isF = flashSet.has(r * COLS + c);
+    drawTile(ctx, t, ox + c * cell, oy + (r - offs[r][c]) * cell, cell, 1, isF ? fl : 0, isF ? pulse : 1);
+  }
+
+  if (piece && state === 'play') {
+    const g = { ...piece };
+    while (fits({ ...g, r: g.r + 1 })) g.r++;
+    for (const { r, c, t } of pieceCells(g)) if (r >= 0) drawTile(ctx, t, ox + c * cell, oy + r * cell, cell, .22);
+    for (const { r, c, t } of pieceCells(piece)) if (r >= 0) drawTile(ctx, t, ox + c * cell, oy + r * cell, cell);
+  }
+
+  for (const p of particles) {
+    ctx.globalAlpha = Math.max(0, Math.min(1, p.life / (p.max * .5)));
+    ctx.fillStyle = p.color;
+    if (p.conf) ctx.fillRect(p.x, p.y, p.size, p.size * .6);
+    else { ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill(); }
+  }
+  ctx.globalAlpha = 1;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const f of floats) {
+    ctx.globalAlpha = Math.min(1, f.life * 2);
+    ctx.font = `900 ${f.size}px system-ui, sans-serif`;
+    ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(30,20,60,.8)'; ctx.strokeText(f.text, f.x, f.y);
+    ctx.fillStyle = f.color; ctx.fillText(f.text, f.x, f.y);
+  }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+}
+
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  update(dt); render();
+  requestAnimationFrame(loop);
+}
+
+// ---------- Input ----------
+function act(a) {
+  initAudio();
+  switch (a) {
+    case 'left': move(-1); break;
+    case 'right': move(1); break;
+    case 'rotate': rotate(); break;
+    case 'down': softDrop(); break;
+    case 'drop': hardDrop(); break;
+    case 'breath': useBreath(); break;
+  }
+}
+document.querySelectorAll('#controls button').forEach(btn => {
+  let rep = null, del = null;
+  const stop = () => { clearTimeout(del); clearInterval(rep); btn.classList.remove('pressed'); };
+  btn.addEventListener('pointerdown', e => {
+    e.preventDefault(); btn.classList.add('pressed');
+    const a = btn.dataset.act; act(a);
+    if (a === 'left' || a === 'right') del = setTimeout(() => { rep = setInterval(() => act(a), 70); }, 200);
+  });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => btn.addEventListener(ev, stop));
+});
+
+// Swipe / tap on the board: tap = rotate, drag sideways = move, flick down = drop.
+let tStart = null;
+cv.addEventListener('pointerdown', e => { initAudio(); tStart = { x: e.clientX, y: e.clientY, lx: e.clientX, moved: false, t: performance.now() }; });
+cv.addEventListener('pointermove', e => {
+  if (!tStart) return;
+  const dx = e.clientX - tStart.lx;
+  if (Math.abs(dx) > cell * .8) { move(Math.sign(dx)); tStart.lx = e.clientX; tStart.moved = true; }
+});
+cv.addEventListener('pointerup', e => {
+  if (!tStart) return;
+  const dx = e.clientX - tStart.x, dy = e.clientY - tStart.y;
+  if (!tStart.moved && dy > 50 && dy > Math.abs(dx)) hardDrop();
+  else if (!tStart.moved && Math.abs(dx) < 12 && Math.abs(dy) < 12) rotate();
+  tStart = null;
+});
+
+document.addEventListener('keydown', e => {
+  initAudio();
+  const k = e.key;
+  if (state === 'start' && (k === 'Enter' || k === ' ')) { e.preventDefault(); newGame(); return; }
+  if (state === 'tip' && (k === 'Enter' || k === ' ')) { e.preventDefault(); continueFromTip(); return; }
+  if (state === 'over' && k === 'Enter') { newGame(); return; }
+  if (k === 'p' || k === 'P' || k === 'Escape') { state === 'paused' ? resume() : pause(); return; }
+  const map = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'rotate', x: 'rotate', ArrowDown: 'down', ' ': 'drop', b: 'breath' };
+  if (map[k]) { e.preventDefault(); act(map[k]); }
+});
+
+$('playBtn').onclick = () => { initAudio(); newGame(); };
+$('againBtn').onclick = () => { initAudio(); newGame(); };
+$('homeBtn').onclick = goHome;
+$('quitBtn').onclick = goHome;
+$('resumeBtn').onclick = resume;
+$('pauseBtn').onclick = () => state === 'paused' ? resume() : pause();
+$('tipBtn').onclick = continueFromTip;
+$('stickBtn').onclick = () => { renderStickers(); show('stickOv'); };
+$('stickClose').onclick = goHome;
+function syncMute() { $('muteBtn').textContent = muted ? '🔇' : '🔊'; }
+$('muteBtn').onclick = () => { muted = !muted; store.set('muted', muted); syncMute(); initAudio(); };
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+
+// ---------- Boot ----------
+const faces = $('startFaces');
+EMO.forEach((e, i) => {
+  const c = document.createElement('canvas'); c.width = 104; c.height = 104;
+  c.style.animationDelay = (i * .15) + 's';
+  drawTile(c.getContext('2d'), i, 0, 0, 104);
+  faces.appendChild(c);
+});
+syncMute(); resize(); goHome(); updateHUD();
+requestAnimationFrame(loop);
+
+// Test hooks
+window.__game = { findGroups, applyGravity, emptyGrid, get state() { return state; }, get score() { return score; },
+  get level() { return level; }, get grid() { return grid; }, newGame, act, COLS, ROWS };
+})();
+</script>
+</body>
+</html>
