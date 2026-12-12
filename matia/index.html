@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#2B2257">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Άλλαξε Ματιά">
+<title>Άλλαξε Ματιά</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; overflow: hidden; }
+  body {
+    font-family: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: #2B2257; color: #fff; user-select: none; -webkit-user-select: none; touch-action: none;
+  }
+  #c { position: fixed; inset: 0; width: 100vw; height: 100dvh; display: block; }
+  #hud {
+    position: fixed; z-index: 2; left: 12px; right: 12px; top: max(10px, env(safe-area-inset-top));
+    display: flex; gap: 8px; align-items: center; pointer-events: none;
+  }
+  #hud.hidden, #viewBtn.hidden { visibility: hidden; }
+  .pill { background: rgba(0,0,0,.25); border-radius: 999px; padding: 6px 14px; font-weight: 900; font-size: 18px; white-space: nowrap; }
+  #hud .spacer { flex: 1; }
+  .icon { pointer-events: auto; background: rgba(0,0,0,.25); border: 0; color: #fff; width: 44px; height: 44px; border-radius: 14px; font-size: 20px; cursor: pointer; }
+  #viewBtn {
+    position: fixed; z-index: 2; left: 50%; transform: translateX(-50%); bottom: max(16px, env(safe-area-inset-bottom));
+    border: 0; border-radius: 999px; padding: 14px 26px; font: 900 22px ui-rounded, system-ui, sans-serif; color: #fff; cursor: pointer;
+    box-shadow: 0 5px 0 rgba(0,0,0,.25); white-space: nowrap; transition: background .25s;
+  }
+  #viewBtn.careful { background: linear-gradient(180deg, #8E7CFF, #5B45D6); }
+  #viewBtn.brave { background: linear-gradient(180deg, #FFB547, #F57C00); }
+  .overlay {
+    position: fixed; inset: 0; z-index: 10; display: none; align-items: center; justify-content: center; padding: 18px;
+    background: rgba(20,12,50,.55); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px);
+  }
+  .overlay.show { display: flex; animation: fadeIn .25s; }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  .card {
+    width: 100%; max-width: 400px; max-height: 100%; overflow-y: auto; text-align: center; color: #2d2550;
+    background: linear-gradient(180deg, #fff, #F1ECFF); border-radius: 30px; padding: 22px 18px;
+    box-shadow: 0 20px 60px rgba(0,0,0,.4); animation: pop .35s cubic-bezier(.2,1.6,.4,1);
+  }
+  @keyframes pop { from { transform: scale(.85); } to { transform: scale(1); } }
+  h1 { font-size: 40px; font-weight: 900; line-height: 1.05; background: linear-gradient(90deg, #6C55F0, #F57C00); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  h2 { font-size: 26px; margin: 4px 0 8px; }
+  .sub { font-size: 16px; opacity: .85; margin: 8px 0 12px; line-height: 1.4; }
+  #hero { width: 260px; height: 150px; display: block; margin: 0 auto 8px; border-radius: 20px; }
+  .big, .mid {
+    display: block; width: 100%; border: 0; cursor: pointer; font-family: inherit; font-weight: 900; color: #fff;
+    border-radius: 20px; margin-top: 10px; box-shadow: 0 5px 0 rgba(0,0,0,.18);
+  }
+  .big { font-size: 22px; padding: 15px 10px; background: linear-gradient(180deg, #8E7CFF, #5B45D6); }
+  .big.warm { background: linear-gradient(180deg, #FFB547, #F57C00); }
+  .mid { font-size: 17px; padding: 12px; background: #DDD5FA; color: #2d2550; }
+  .big:active, .mid:active { transform: translateY(3px); box-shadow: 0 2px 0 rgba(0,0,0,.18); }
+  .row { display: flex; gap: 8px; } .row .mid { flex: 1; }
+  .stars { font-size: 46px; letter-spacing: 6px; margin: 6px 0; }
+  .stars span { display: inline-block; animation: starIn .5s cubic-bezier(.2,1.8,.4,1) both; }
+  .stars span:nth-child(2) { animation-delay: .25s; } .stars span:nth-child(3) { animation-delay: .5s; }
+  @keyframes starIn { from { transform: scale(0) rotate(-90deg); } to { transform: scale(1) rotate(0); } }
+  .reflect { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
+  .reflect div { border-radius: 16px; padding: 10px 6px; font-size: 14px; line-height: 1.3; }
+  .reflect .c { background: #E4DEFF; } .reflect .b { background: #FFE8C7; }
+  .reflect b { display: block; font-size: 26px; }
+  #tip { font-size: 15px; line-height: 1.45; background: #F6F2FF; border-radius: 14px; padding: 10px; margin-top: 6px; }
+  #mapGrid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 12px 0; }
+  .lv { aspect-ratio: 1; border: 0; border-radius: 16px; font: 900 20px ui-rounded, system-ui, sans-serif; color: #fff; cursor: pointer;
+        background: linear-gradient(180deg, #8E7CFF, #5B45D6); display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .lv small { font-size: 10px; letter-spacing: 1px; }
+  .lv.done { background: linear-gradient(180deg, #FFB547, #F57C00); }
+  .lv.locked { background: #CFC8EA; color: #8d84b5; cursor: default; }
+  .lv.cur { outline: 3px solid #2d2550; }
+  #breakMsg { font-size: 14px; opacity: .85; margin-top: 8px; }
+  .note { font-size: 13px; opacity: .7; margin-top: 10px; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud" class="hidden">
+  <div class="pill" id="hearts">❤️❤️❤️</div>
+  <div class="pill" id="lvl">Πίστα 1</div>
+  <div class="pill" id="gemsHud">💎 0</div>
+  <div class="spacer"></div>
+  <button class="icon" id="muteBtn" aria-label="Ήχος">🔊</button>
+  <button class="icon" id="pauseBtn" aria-label="Παύση">⏸</button>
+</div>
+<button id="viewBtn" class="careful hidden">🔍 Προσεκτική</button>
+
+<div class="overlay show" id="startOv"><div class="card">
+  <canvas id="hero" width="520" height="300"></canvas>
+  <h1>Άλλαξε Ματιά</h1>
+  <p class="sub">Ο κόσμος αλλάζει ανάλογα με το <b>πώς τον κοιτάς</b>!<br>
+    🔍 Η <b>Προσεκτική</b> ματιά βλέπει τις παγίδες.<br>
+    🦁 Η <b>Γενναία</b> ματιά ανοίγει δρόμους.</p>
+  <button class="big" id="playBtn">▶ Παίξε</button>
+  <button class="mid" id="mapBtn">🗺️ Χάρτης</button>
+  <div class="note">⭐ <b id="totalStars">0</b> αστέρια</div>
+</div></div>
+
+<div class="overlay" id="mapOv"><div class="card">
+  <h2>🗺️ Χάρτης</h2>
+  <div id="mapGrid"></div>
+  <button class="mid" id="mapClose">Κλείσιμο</button>
+</div></div>
+
+<div class="overlay" id="winOv"><div class="card">
+  <h2 id="winTitle">Τα κατάφερες! 🏡</h2>
+  <div class="stars" id="winStars"></div>
+  <div class="reflect">
+    <div class="c">🔍 Η προσοχή σε προστάτεψε<b id="rCare">0</b>φορές</div>
+    <div class="b">🦁 Το θάρρος σου άνοιξε<b id="rBrave">0</b>δρόμους</div>
+  </div>
+  <div id="tip"></div>
+  <p id="breakMsg"></p>
+  <button class="big warm" id="nextBtn">Επόμενη πίστα ▶</button>
+  <div class="row"><button class="mid" id="retryBtn">↻ Ξανά</button><button class="mid" id="winMapBtn">🗺️ Χάρτης</button></div>
+</div></div>
+
+<div class="overlay" id="failOv"><div class="card">
+  <h2>Σχεδόν! 💪</h2>
+  <p class="sub">Κάθε λάθος σε μαθαίνει κάτι.<br>Κοίτα το σημάδι πάνω από κάθε εμπόδιο: <b>🔍</b> ή <b>🦁</b>;</p>
+  <button class="big" id="failRetry">↻ Ξανά</button>
+  <button class="mid" id="failMap">🗺️ Χάρτης</button>
+</div></div>
+
+<div class="overlay" id="pauseOv"><div class="card">
+  <h2>⏸ Παύση</h2>
+  <button class="big" id="resumeBtn">▶ Συνέχεια</button>
+  <button class="mid" id="pauseMap">🗺️ Χάρτης</button>
+</div></div>
+
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const CAREFUL = 0, BRAVE = 1;
+const MAX_LEVEL = 30;
+const GY = .74; // ground line, in screen heights
+
+// ---------- Storage ----------
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('matia_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('matia_' + k, JSON.stringify(v)); } catch (e) {} },
+};
+let levelStars = store.get('stars', {});   // { "1": 3, "2": 1, ... }
+let muted = store.get('muted', false);
+const unlockedLevel = () => { let n = 1; while (levelStars[n]) n++; return Math.min(n, MAX_LEVEL); };
+const totalStars = () => Object.values(levelStars).reduce((a, b) => a + b, 0);
+const sessionStart = Date.now();
+
+const TIPS = [
+  'Ο φόβος δεν είναι κακός: σε κάνει προσεκτικό και σε προστατεύει από κινδύνους.',
+  'Θάρρος δεν σημαίνει να μη φοβάσαι. Σημαίνει να προσπαθείς ακόμα κι όταν φοβάσαι.',
+  'Όταν κάτι σε τρομάζει, ρώτα τον εαυτό σου: «Είναι στ’ αλήθεια επικίνδυνο ή απλώς καινούριο;»',
+  'Μερικές φορές μια σκιά μοιάζει με τέρας. Αν την κοιτάξεις ξανά, μπορεί να είναι ένα γατάκι!',
+  'Οι καλύτεροι εξερευνητές έχουν και τα δύο: προσοχή για να βλέπουν και θάρρος για να προχωράνε.',
+  'Όταν νιώθεις φόβο, πες τον σε κάποιον που εμπιστεύεσαι. Ο φόβος μικραίνει όταν τον μοιράζεσαι.',
+  'Αν αλλάξεις τον τρόπο που βλέπεις κάτι, μπορεί να αλλάξει και το πώς νιώθεις γι’ αυτό.',
+];
+
+// ---------- Canvas ----------
+const cv = $('c'), ctx = cv.getContext('2d');
+let W = 0, H = 0, S = 100, dpr = 1; // S = pixels per world unit
+function resize() {
+  dpr = Math.min(2, window.devicePixelRatio || 1);
+  W = window.innerWidth; H = window.innerHeight;
+  // Sized so a portrait phone still sees ~2 world units (3-4 seconds) ahead of the hero.
+  S = Math.min(H * .3, W / 2.4);
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+}
+window.addEventListener('resize', resize);
+resize();
+
+// ---------- Audio ----------
+let ac = null, master = null;
+function initAudio() {
+  if (!ac) {
+    try { ac = new (window.AudioContext || window.webkitAudioContext)(); master = ac.createGain(); master.gain.value = muted ? 0 : 1; master.connect(ac.destination); }
+    catch (e) { ac = null; }
+  }
+  if (ac && ac.state === 'suspended') ac.resume();
+}
+function tone(freq, dur = .15, type = 'sine', vol = .08, when = 0, slideTo = 0) {
+  if (!ac) return;
+  const t = ac.currentTime + when, o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t);
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + .02);
+}
+const st = n => Math.pow(2, n / 12);
+const sfx = {
+  toCareful() { tone(660, .22, 'sine', .07, 0, 330); },
+  toBrave() { tone(330, .22, 'triangle', .08, 0, 760); },
+  gem(i) { tone(1046 * st([0, 4, 7, 12, 16][i % 5]), .2, 'sine', .06); },
+  pass(v) { (v === BRAVE ? [0, 4, 7] : [0, 3, 7]).forEach((s, i) => tone(523 * st(s), .14, 'triangle', .06, i * .06)); },
+  ouch() { tone(220, .25, 'square', .06, 0, 110); },
+  win() { [0, 4, 7, 12, 7, 12, 16].forEach((s, i) => tone(523 * st(s), .22, 'triangle', .07, i * .1)); },
+  fail() { [4, 2, 0, -5].forEach((s, i) => tone(392 * st(s), .3, 'triangle', .06, i * .14)); },
+  meow() { tone(700, .25, 'sine', .05, 0, 1100); },
+};
+
+// ---------- Level generation (deterministic per level) ----------
+function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const REQ = { gap: BRAVE, shadow: BRAVE, thorns: CAREFUL, cracked: CAREFUL };
+const WIDTH = { gap: .55, shadow: .55, thorns: .6, cracked: .62 };
+const BY_REQ = [['thorns', 'cracked'], ['gap', 'shadow']];
+function buildLevel(n) {
+  const rnd = mulberry32(n * 7919 + 13);
+  const obs = [], gems = [];
+  const speed = Math.min(.72, .42 + n * .012);
+  const spacing = Math.max(1.05, 2.6 - n * .07);
+  let seq;
+  if (n === 1) seq = ['gap', 'thorns', 'shadow', 'cracked', 'gap', 'thorns', 'shadow'];
+  else {
+    seq = [];
+    const count = Math.min(30, 7 + Math.floor(n * 1.1));
+    for (let i = 0; i < count; i++) seq.push(['gap', 'shadow', 'thorns', 'cracked'][Math.floor(rnd() * 4)]);
+  }
+  let x = 2.4;
+  for (const type of seq) {
+    if (rnd() < .85) {
+      const kind = rnd() < .5 ? CAREFUL : BRAVE, m = 3 + Math.floor(rnd() * 3);
+      for (let j = 0; j < m; j++) gems.push({ x: x + j * .24, y: .5 + Math.sin(j / (m - 1) * Math.PI) * .3, kind, got: false }); // y = height above ground
+      x += m * .24 + .55;
+    }
+    const w = WIDTH[type];
+    obs.push({ type, x: x + w / 2, w, req: REQ[type], done: false });
+    x += w + spacing * (.8 + rnd() * .5);
+    // Later levels: a second obstacle of the opposite kind right after, forcing a quick switch.
+    if (n >= 6 && rnd() < Math.min(.45, (n - 5) * .05)) {
+      const opp = BY_REQ[1 - REQ[type]][Math.floor(rnd() * 2)], w2 = WIDTH[opp];
+      x -= spacing * .4;
+      obs.push({ type: opp, x: x + w2 / 2, w: w2, req: REQ[opp], done: false });
+      x += w2 + spacing * (.8 + rnd() * .4);
+    }
+  }
+  return { n, obs, gems, end: x + 1.2, speed, bubbleDist: n < 10 ? 99 : Math.max(1.1, 2.2 - (n - 10) * .06) };
+}
+
+// ---------- State ----------
+let state = 'start', L = null, camX = 0, t = 0, view = CAREFUL, prevView = CAREFUL, wipe = 1;
+let hearts = 3, gemsGot = 0, careHelped = 0, braveHelped = 0, hurtT = 0, dropT = 0, timeScale = 1, pausedFrom = null;
+let particles = [], floats = [], shakeT = 0, curLevel = 1, lastHud = '';
+const heroX = () => camX + .25 * W / S;
+
+function startLevel(n) {
+  curLevel = n; L = buildLevel(n);
+  camX = 0; t = 0; view = CAREFUL; prevView = CAREFUL; wipe = 1;
+  hearts = 3; gemsGot = 0; careHelped = 0; braveHelped = 0; hurtT = 0; dropT = 0; particles = []; floats = []; lastHud = '';
+  hideAll(); $('hud').classList.remove('hidden'); $('viewBtn').classList.remove('hidden');
+  syncViewBtn(); state = 'play'; updateHUD();
+}
+
+function toggleView() {
+  if (state !== 'play') return;
+  initAudio();
+  prevView = view; view = 1 - view; wipe = reduceMotion ? 1 : 0;
+  view === BRAVE ? sfx.toBrave() : sfx.toCareful();
+  syncViewBtn();
+}
+function syncViewBtn() {
+  const b = $('viewBtn');
+  b.className = view === BRAVE ? 'brave' : 'careful';
+  b.textContent = view === BRAVE ? '🦁 Γενναία' : '🔍 Προσεκτική';
+}
+
+function update(dt) {
+  t += dt;
+  if (shakeT > 0) shakeT = Math.max(0, shakeT - dt);
+  updateFx(dt);
+  if (state !== 'play') { if (state === 'start') camX += dt * .3; return; }
+
+  // Level 1 teaches: time slows down when you're about to meet an obstacle with the wrong view.
+  const hx = heroX();
+  const next = L.obs.find(o => !o.done && o.x + o.w / 2 > hx);
+  let targetScale = 1;
+  if (curLevel === 1 && next && next.req !== view && next.x - hx < 1.3) targetScale = .3;
+  timeScale += (targetScale - timeScale) * Math.min(1, dt * 6);
+  const gdt = dt * timeScale;
+
+  camX += L.speed * gdt;
+  if (wipe < 1) wipe = Math.min(1, wipe + dt / .35);
+  if (hurtT > 0) hurtT -= dt;
+  if (dropT > 0) dropT -= dt;
+
+  for (const o of L.obs) {
+    if (o.done || hx < o.x) continue;
+    o.done = true;
+    const sx = (o.x - camX) * S, sy = GY * H - .6 * S;
+    if (view === o.req) {
+      if (o.req === BRAVE) braveHelped++; else careHelped++;
+      sfx.pass(view);
+      if (o.type === 'shadow') { sfx.meow(); floatText(sx, sy - 30, 'Γατούλα! 😺', '#FFE29F', 24); }
+      burst(sx, sy, view === BRAVE ? '#FFC46B' : '#B9A8FF', reduceMotion ? 4 : 12);
+    } else {
+      hearts--; hurtT = 1.2; sfx.ouch(); shake(.35);
+      if (o.type === 'gap') dropT = .6;
+      floatText(.25 * W, sy - 40, o.req === BRAVE ? 'Ωχ! Ήθελε θάρρος 🦁' : 'Άου! Ήθελε προσοχή 🔍', '#fff', 22);
+      if (hearts <= 0) { levelFail(); return; }
+    }
+  }
+  for (const g of L.gems) {
+    if (g.got || g.kind !== view) continue;
+    if (Math.abs(g.x - hx) < .1) {
+      g.got = true; gemsGot++; sfx.gem(gemsGot);
+      burst((g.x - camX) * S, GY * H - g.y * S, g.kind === BRAVE ? '#FFD54F' : '#C6B5FF', reduceMotion ? 3 : 8);
+    }
+  }
+  if (hx >= L.end) levelWin();
+  updateHUD();
+}
+
+function levelWin() {
+  state = 'won';
+  const total = L.gems.length;
+  let s = 1;
+  if (hearts === 3) s++;
+  if (total === 0 || gemsGot / total >= .6) s++;
+  const prev = levelStars[curLevel] || 0;
+  if (s > prev) { levelStars[curLevel] = s; store.set('stars', levelStars); }
+  sfx.win(); confetti();
+  $('winTitle').textContent = curLevel === MAX_LEVEL ? 'Τα τελείωσες όλα! 🏆' : 'Τα κατάφερες! 🏡';
+  $('winStars').innerHTML = [0, 1, 2].map(i => `<span>${i < s ? '⭐' : '☆'}</span>`).join('');
+  $('rCare').textContent = careHelped;
+  $('rBrave').textContent = braveHelped;
+  $('tip').textContent = '💡 ' + TIPS[(curLevel - 1) % TIPS.length];
+  $('nextBtn').style.display = curLevel < MAX_LEVEL ? 'block' : 'none';
+  const mins = (Date.now() - sessionStart) / 60000;
+  $('breakMsg').textContent = mins > 15 ? 'Έπαιξες αρκετά σήμερα! Ώρα για διάλειμμα: κοίτα έξω από το παράθυρο και βρες 3 πράγματα που δεν είχες προσέξει 👀' : '';
+  setTimeout(() => { if (state === 'won') { hideGameUI(); show('winOv'); } }, 1100);
+}
+function levelFail() {
+  state = 'failed'; sfx.fail();
+  setTimeout(() => { if (state === 'failed') { hideGameUI(); show('failOv'); } }, 900);
+}
+function hideGameUI() { $('hud').classList.add('hidden'); $('viewBtn').classList.add('hidden'); }
+
+// ---------- Effects ----------
+function shake(v) { if (!reduceMotion) shakeT = Math.max(shakeT, v); }
+function burst(x, y, color, n) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, sp = 60 + Math.random() * 170;
+    particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: .5 + Math.random() * .4, color, size: 2 + Math.random() * 4 });
+  }
+}
+function confetti() {
+  const cols = ['#FFB547', '#8E7CFF', '#FF6B9A', '#6EE7B7', '#fff'];
+  for (let i = 0; i < (reduceMotion ? 20 : 90); i++)
+    particles.push({ x: Math.random() * W, y: -10, vx: (Math.random() - .5) * 100, vy: 80 + Math.random() * 220, life: 2.4, color: cols[i % 5], size: 3 + Math.random() * 4, conf: true });
+}
+function floatText(x, y, text, color, size) { floats.push({ x, y, text, color, size, life: 1.4 }); }
+function updateFx(dt) {
+  for (const p of particles) { p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += (p.conf ? 40 : 300) * dt; }
+  particles = particles.filter(p => p.life > 0);
+  for (const f of floats) { f.life -= dt; f.y -= 28 * dt; }
+  floats = floats.filter(f => f.life > 0);
+}
+
+// ---------- Drawing ----------
+const PAL = [
+  { sky: ['#1E1748', '#4A3B86'], far: '#33296A', mid: '#2A2259', ground: '#2B2350', grass: '#4B3F86', pit: '#0D0920', orb: '#F4F1C9' },
+  { sky: ['#FF9E5E', '#FFE3A3'], far: '#F6B26B', mid: '#E99A52', ground: '#7DB548', grass: '#9BD15E', pit: '#5A3A1E', orb: '#FFF4B0' },
+];
+function hills(c, w, h, scroll, f, base, amp, freq, color) {
+  c.fillStyle = color; c.beginPath(); c.moveTo(0, h);
+  for (let x = 0; x <= w + 10; x += 10) c.lineTo(x, h * base + Math.sin((x + scroll * h * f) * freq) * h * amp + Math.sin((x + scroll * h * f) * freq * 2.3) * h * amp * .4);
+  c.lineTo(w, h); c.fill();
+}
+function rr(c, x, y, w, h, r) {
+  c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
+}
+function drawHero(c, x, y, s, v, time, hurt) {
+  // y = feet. s = height.
+  const bob = Math.abs(Math.sin(time * 9)) * s * .04;
+  c.save(); c.translate(x, y - bob);
+  if (v === BRAVE) { // cape
+    c.fillStyle = '#E53935'; c.beginPath(); c.moveTo(-s * .12, -s * .62);
+    c.quadraticCurveTo(-s * .45, -s * .45 + Math.sin(time * 10) * s * .05, -s * .42 - Math.sin(time * 8) * s * .05, -s * .12);
+    c.lineTo(-s * .05, -s * .2); c.fill();
+  }
+  // legs
+  c.strokeStyle = '#3b2f5e'; c.lineWidth = s * .07; c.lineCap = 'round';
+  const step = Math.sin(time * 9) * s * .08;
+  c.beginPath(); c.moveTo(-s * .07, -s * .2); c.lineTo(-s * .07 + step, 0); c.moveTo(s * .07, -s * .2); c.lineTo(s * .07 - step, 0); c.stroke();
+  // body
+  c.fillStyle = v === BRAVE ? '#FFB547' : '#8E7CFF';
+  rr(c, -s * .2, -s * .58, s * .4, s * .42, s * .16); c.fill();
+  // head
+  c.fillStyle = '#FFD9B8'; c.beginPath(); c.arc(0, -s * .74, s * .22, 0, Math.PI * 2); c.fill();
+  c.fillStyle = '#5a3a2a'; c.beginPath(); c.arc(0, -s * .8, s * .22, Math.PI * 1.05, Math.PI * 1.95); c.fill();
+  // eyes: the whole game is about how you look at things
+  c.fillStyle = '#fff';
+  const ey = -s * .74, er = v === CAREFUL ? s * .075 : s * .06;
+  c.beginPath(); c.arc(-s * .08 + s * .04, ey, er, 0, Math.PI * 2); c.arc(s * .08 + s * .04, ey, er, 0, Math.PI * 2); c.fill();
+  c.fillStyle = '#2d2550';
+  c.beginPath(); c.arc(-s * .04 + s * .02, ey, er * .5, 0, Math.PI * 2); c.arc(s * .12 + s * .02, ey, er * .5, 0, Math.PI * 2); c.fill();
+  if (v === BRAVE) { // determined brows + smile
+    c.strokeStyle = '#5a3a2a'; c.lineWidth = s * .03;
+    c.beginPath(); c.moveTo(-s * .1, -s * .84); c.lineTo(0, -s * .82); c.moveTo(s * .08, -s * .82); c.lineTo(s * .18, -s * .84); c.stroke();
+    c.strokeStyle = '#2d2550'; c.beginPath(); c.arc(s * .05, -s * .66, s * .06, .15 * Math.PI, .85 * Math.PI); c.stroke();
+  } else { // little "o" mouth
+    c.strokeStyle = '#2d2550'; c.lineWidth = s * .025; c.beginPath(); c.arc(s * .05, -s * .64, s * .025, 0, Math.PI * 2); c.stroke();
+  }
+  if (hurt) { c.fillStyle = 'rgba(255,80,80,.35)'; c.beginPath(); c.arc(0, -s * .5, s * .45, 0, Math.PI * 2); c.fill(); }
+  if (v === CAREFUL) { // lantern
+    c.strokeStyle = '#3b2f5e'; c.lineWidth = s * .04; c.beginPath(); c.moveTo(s * .18, -s * .45); c.lineTo(s * .3, -s * .42); c.stroke();
+    c.fillStyle = '#FFE082'; rr(c, s * .26, -s * .42, s * .12, s * .16, s * .03); c.fill();
+    c.fillStyle = '#3b2f5e'; c.fillRect(s * .25, -s * .43, s * .14, s * .03);
+  }
+  c.restore();
+}
+function drawGem(c, x, y, r, kind, ghost) {
+  c.save(); c.translate(x, y);
+  c.globalAlpha = ghost ? .2 : 1;
+  c.beginPath(); c.moveTo(0, -r); c.lineTo(r * .8, -r * .2); c.lineTo(0, r); c.lineTo(-r * .8, -r * .2); c.closePath();
+  if (ghost) { c.setLineDash([4, 4]); c.strokeStyle = '#fff'; c.lineWidth = 2; c.stroke(); }
+  else {
+    c.fillStyle = kind === BRAVE ? '#FFC93C' : '#A78BFF'; c.fill();
+    c.fillStyle = 'rgba(255,255,255,.5)'; c.beginPath(); c.moveTo(0, -r); c.lineTo(r * .3, -r * .2); c.lineTo(0, -r * .05); c.lineTo(-r * .3, -r * .2); c.fill();
+  }
+  c.restore();
+}
+function drawObstacle(c, o, v, time) {
+  const x = (o.x - camX) * S, w = o.w * S, gy = GY * H, x0 = x - w / 2;
+  if (o.type === 'gap') {
+    const g = c.createLinearGradient(0, gy, 0, H);
+    g.addColorStop(0, PAL[v].pit); g.addColorStop(1, '#000');
+    c.fillStyle = g; c.fillRect(x0, gy - 2, w, H - gy + 2);
+    if (v === BRAVE) { // a bridge of light appears
+      c.save(); c.shadowColor = '#FFE082'; c.shadowBlur = 18;
+      for (let i = 0; i < 6; i++) { c.fillStyle = i % 2 ? '#FFD54F' : '#FFCA28'; rr(c, x0 + i * w / 6 + 1, gy - 6, w / 6 - 2, 12, 3); c.fill(); }
+      c.restore();
+    }
+  } else if (o.type === 'shadow') {
+    if (v === CAREFUL) { // scary shadow monster
+      const hgt = 1.4 * S, wob = Math.sin(time * 3) * 4;
+      c.fillStyle = '#120C2E'; c.beginPath();
+      c.moveTo(x0, gy); c.quadraticCurveTo(x0 - 10, gy - hgt * .6, x + wob, gy - hgt);
+      c.quadraticCurveTo(x0 + w + 10, gy - hgt * .6, x0 + w, gy);
+      for (let i = 4; i >= 0; i--) c.lineTo(x0 + i * w / 4, gy - (i % 2 ? 10 : 0));
+      c.fill();
+      c.fillStyle = '#FF5252';
+      c.beginPath(); c.ellipse(x - w * .15, gy - hgt * .62, 6, 4, .3, 0, Math.PI * 2); c.ellipse(x + w * .15, gy - hgt * .62, 6, 4, -.3, 0, Math.PI * 2); c.fill();
+    } else { // ...which is actually a kitten
+      const s = .55 * S;
+      c.fillStyle = '#FF9F43';
+      c.beginPath(); c.ellipse(x, gy - s * .35, s * .45, s * .35, 0, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.arc(x + s * .25, gy - s * .8, s * .28, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.moveTo(x + s * .05, gy - s * .95); c.lineTo(x + s * .1, gy - s * 1.2); c.lineTo(x + s * .22, gy - s * 1.02); c.fill();
+      c.beginPath(); c.moveTo(x + s * .3, gy - s * 1.02); c.lineTo(x + s * .42, gy - s * 1.2); c.lineTo(x + s * .48, gy - s * .92); c.fill();
+      c.strokeStyle = '#FF9F43'; c.lineWidth = s * .1; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(x - s * .4, gy - s * .3); c.quadraticCurveTo(x - s * .75, gy - s * .5 + Math.sin(time * 4) * s * .15, x - s * .6, gy - s * .9); c.stroke();
+      c.fillStyle = '#2d2550'; c.beginPath(); c.arc(x + s * .17, gy - s * .82, s * .04, 0, Math.PI * 2); c.arc(x + s * .35, gy - s * .82, s * .04, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#FF6B9A'; c.font = `${s * .35}px system-ui`; c.textAlign = 'center'; c.fillText('♥', x + s * .3, gy - s * 1.3 - Math.abs(Math.sin(time * 3)) * 8);
+    }
+  } else if (o.type === 'thorns') {
+    if (v === CAREFUL) { // the careful eye sees the thorns and the safe stepping stones
+      c.strokeStyle = '#7B5EA7'; c.lineWidth = 3;
+      for (let i = 0; i < 9; i++) {
+        const bx = x0 + (i + .5) * w / 9;
+        c.beginPath(); c.moveTo(bx - 6, gy); c.lineTo(bx, gy - 22 - (i % 3) * 6); c.lineTo(bx + 6, gy); c.stroke();
+      }
+      c.fillStyle = '#E8E0FF';
+      for (let i = 0; i < 3; i++) { c.beginPath(); c.ellipse(x0 + (i + .5) * w / 3, gy - 3, 12, 5, 0, 0, Math.PI * 2); c.fill(); }
+    } else { // the brave eye sees only grass
+      c.fillStyle = '#8BC34A';
+      for (let i = 0; i < 7; i++) { const bx = x0 + (i + .5) * w / 7; c.beginPath(); c.moveTo(bx - 5, gy); c.lineTo(bx, gy - 12); c.lineTo(bx + 5, gy); c.fill(); }
+    }
+  } else if (o.type === 'cracked') {
+    c.fillStyle = v === CAREFUL ? '#5D4A7A' : '#A1887F';
+    for (let i = 0; i < 5; i++) { rr(c, x0 + i * w / 5 + 1, gy - 6, w / 5 - 2, 14, 3); c.fill(); }
+    if (v === CAREFUL) {
+      c.strokeStyle = '#FF6B6B'; c.lineWidth = 2;
+      for (let i = 0; i < 5; i++) { const bx = x0 + i * w / 5 + w / 10; c.beginPath(); c.moveTo(bx - 6, gy - 5); c.lineTo(bx, gy + 2); c.lineTo(bx - 3, gy + 7); c.stroke(); }
+      c.fillStyle = '#E8E0FF'; rr(c, x0, gy - 10, w, 4, 2); c.fill(); // safe edge you tiptoe on
+    }
+  }
+}
+function drawBubble(c, o, v) {
+  const hx = heroX(), d = o.x - hx;
+  if (o.done || d > L.bubbleDist || d < -0.2) return;
+  const x = (o.x - camX) * S, y = GY * H - 1.9 * S, r = Math.max(16, .17 * S);
+  const ok = v === o.req;
+  c.save();
+  c.globalAlpha = Math.min(1, (L.bubbleDist - d) * 2);
+  c.fillStyle = o.req === BRAVE ? '#FFB547' : '#8E7CFF';
+  c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
+  c.beginPath(); c.moveTo(x - 6, y + r - 2); c.lineTo(x, y + r + 9); c.lineTo(x + 6, y + r - 2); c.fill();
+  c.lineWidth = 3; c.strokeStyle = ok ? '#fff' : 'rgba(255,255,255,.5)'; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.stroke();
+  c.font = `${r * 1.1}px system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillText(o.req === BRAVE ? '🦁' : '🔍', x, y + 1);
+  c.restore();
+}
+function drawHouse(c, x, gy, s) {
+  c.fillStyle = '#FFF3E0'; c.fillRect(x - s * .5, gy - s * .8, s, s * .8);
+  c.fillStyle = '#E57373'; c.beginPath(); c.moveTo(x - s * .65, gy - s * .78); c.lineTo(x, gy - s * 1.3); c.lineTo(x + s * .65, gy - s * .78); c.fill();
+  c.fillStyle = '#8D6E63'; rr(c, x - s * .15, gy - s * .45, s * .3, s * .45, 6); c.fill();
+  c.fillStyle = '#FFE082'; c.fillRect(x + s * .22, gy - s * .62, s * .18, s * .18);
+}
+
+function drawScene(c, v) {
+  const P = PAL[v], w = W, h = H, gy = GY * h;
+  const g = c.createLinearGradient(0, 0, 0, gy);
+  g.addColorStop(0, P.sky[0]); g.addColorStop(1, P.sky[1]);
+  c.fillStyle = g; c.fillRect(0, 0, w, h);
+  c.fillStyle = P.orb; c.beginPath(); c.arc(w * .8, h * .16, h * .055, 0, Math.PI * 2); c.fill();
+  if (v === CAREFUL) {
+    c.fillStyle = P.sky[0]; c.beginPath(); c.arc(w * .8 + h * .025, h * .15, h * .05, 0, Math.PI * 2); c.fill(); // crescent
+    c.fillStyle = 'rgba(255,255,255,.7)';
+    for (let i = 0; i < 40; i++) { const hx = Math.sin(i * 12.9898) * 43758.5453, hy = Math.sin(i * 78.233) * 12345.678; c.fillRect((hx - Math.floor(hx)) * w, (hy - Math.floor(hy)) * h * .5, 2, 2); }
+  }
+  hills(c, w, h, camX, .15, .55, .05, .004, P.far);
+  hills(c, w, h, camX, .4, .64, .04, .006, P.mid);
+  c.fillStyle = P.ground; c.fillRect(0, gy, w, h - gy);
+  c.fillStyle = P.grass; c.fillRect(0, gy - 4, w, 10);
+  if (!L) return;
+  for (const o of L.obs) { const x = (o.x - camX) * S; if (x > -2 * S && x < w + 2 * S) drawObstacle(c, o, v, t); }
+  const ex = (L.end - camX) * S; if (ex < w + 2 * S) drawHouse(c, ex + .5 * S, gy, 1.1 * S);
+  for (const gm of L.gems) {
+    if (gm.got) continue;
+    const x = (gm.x - camX) * S; if (x < -30 || x > w + 30) continue;
+    drawGem(c, x, gy - gm.y * S + Math.sin(t * 4 + gm.x * 5) * 4, Math.max(9, .1 * S), gm.kind, gm.kind !== v);
+  }
+  const blink = hurtT > 0 && Math.floor(hurtT * 10) % 2 === 0;
+  const drop = dropT > 0 ? Math.sin((1 - dropT / .6) * Math.PI) * .6 * S : 0;
+  if (!blink) drawHero(c, .25 * w, gy + drop, .8 * S, v, t, hurtT > 0);
+  if (v === CAREFUL) { // darkness with the lantern's circle of light
+    const hx = .25 * w + .3 * S, hy = gy - .5 * S;
+    const rg = c.createRadialGradient(hx, hy, S * .4, hx, hy, S * 2.8);
+    rg.addColorStop(0, 'rgba(255,224,130,.12)'); rg.addColorStop(.35, 'rgba(10,6,30,0)'); rg.addColorStop(1, 'rgba(10,6,30,.5)');
+    c.fillStyle = rg; c.fillRect(0, 0, w, h);
+  }
+  for (const o of L.obs) drawBubble(c, o, v);
+}
+
+function render() {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (shakeT > 0) ctx.translate((Math.random() - .5) * 26 * shakeT, (Math.random() - .5) * 26 * shakeT);
+  if (wipe >= 1) drawScene(ctx, view);
+  else { // the new way of seeing spreads out from the hero's eyes
+    drawScene(ctx, prevView);
+    ctx.save();
+    const r = wipe * Math.hypot(W, H);
+    ctx.beginPath(); ctx.arc(.25 * W, GY * H - .6 * S, r, 0, Math.PI * 2); ctx.clip();
+    drawScene(ctx, view);
+    ctx.restore();
+    ctx.strokeStyle = view === BRAVE ? 'rgba(255,200,90,.8)' : 'rgba(170,150,255,.8)'; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.arc(.25 * W, GY * H - .6 * S, wipe * Math.hypot(W, H), 0, Math.PI * 2); ctx.stroke();
+  }
+  for (const p of particles) {
+    ctx.globalAlpha = Math.min(1, p.life * 2); ctx.fillStyle = p.color;
+    if (p.conf) ctx.fillRect(p.x, p.y, p.size, p.size * .6);
+    else { ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill(); }
+  }
+  ctx.globalAlpha = 1; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const f of floats) {
+    ctx.globalAlpha = Math.min(1, f.life * 2);
+    ctx.font = `900 ${f.size}px ui-rounded, system-ui, sans-serif`;
+    ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(30,20,60,.7)'; ctx.strokeText(f.text, f.x, f.y);
+    ctx.fillStyle = f.color; ctx.fillText(f.text, f.x, f.y);
+  }
+  ctx.globalAlpha = 1;
+  if (state === 'play' && curLevel <= 2) {
+    const hx = heroX(), next = L.obs.find(o => !o.done && o.x - hx < 2.2 && o.x > hx);
+    if (next && next.req !== view) {
+      const txt = next.req === BRAVE ? 'Πάτα για 🦁 Γενναία ματιά!' : 'Πάτα για 🔍 Προσεκτική ματιά!';
+      ctx.font = `900 ${Math.min(26, W * .062)}px ui-rounded, system-ui, sans-serif`;
+      ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(20,10,50,.7)'; ctx.strokeText(txt, W / 2, H * .2);
+      ctx.fillStyle = '#fff'; ctx.fillText(txt, W / 2, H * .2);
+    }
+  }
+}
+
+// ---------- UI ----------
+function updateHUD() {
+  const s = `${hearts}|${gemsGot}|${curLevel}`;
+  if (s === lastHud) return; lastHud = s;
+  $('hearts').textContent = '❤️'.repeat(Math.max(0, hearts)) + '🤍'.repeat(3 - Math.max(0, hearts));
+  $('lvl').textContent = 'Πίστα ' + curLevel;
+  $('gemsHud').textContent = '💎 ' + gemsGot;
+}
+const overlays = ['startOv', 'mapOv', 'winOv', 'failOv', 'pauseOv'];
+function show(id) { overlays.forEach(o => $(o).classList.toggle('show', o === id)); }
+function hideAll() { overlays.forEach(o => $(o).classList.remove('show')); }
+function goHome() {
+  state = 'start'; L = null; hideGameUI();
+  $('totalStars').textContent = totalStars();
+  drawStartHero();
+  show('startOv');
+}
+function openMap() {
+  state = 'start'; L = null; hideGameUI();
+  const grid = $('mapGrid'); grid.innerHTML = '';
+  const un = unlockedLevel();
+  for (let n = 1; n <= MAX_LEVEL; n++) {
+    const b = document.createElement('button');
+    const s = levelStars[n] || 0, locked = n > un;
+    b.className = 'lv' + (s ? ' done' : '') + (locked ? ' locked' : '') + (n === un ? ' cur' : '');
+    b.innerHTML = locked ? '🔒' : `${n}<small>${'★'.repeat(s)}${'☆'.repeat(3 - s)}</small>`;
+    if (!locked) b.onclick = () => { initAudio(); startLevel(n); };
+    grid.appendChild(b);
+  }
+  show('mapOv');
+}
+function drawStartHero() {
+  // Same scene, split down the middle: careful on the left, brave on the right.
+  const c = $('hero').getContext('2d'), w = 520, h = 300;
+  for (const v of [CAREFUL, BRAVE]) {
+    c.save(); c.beginPath(); c.rect(v * w / 2, 0, w / 2, h); c.clip();
+    const P = PAL[v], g = c.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, P.sky[0]); g.addColorStop(1, P.sky[1]); c.fillStyle = g; c.fillRect(0, 0, w, h);
+    c.fillStyle = P.ground; c.fillRect(0, h * .78, w, h); c.fillStyle = P.grass; c.fillRect(0, h * .78 - 4, w, 10);
+    // Reuse the obstacle painter by temporarily pointing the camera at this small canvas.
+    const saved = camX, savedH = H, savedS = S; camX = 0; H = h; S = h * .45;
+    c.translate(v * w / 2, h * .78 - GY * h);
+    drawObstacle(c, { type: 'shadow', x: 185 / S, w: .55 }, v, 0);
+    drawHero(c, 70, GY * h, .42 * h, v, 0, false);
+    camX = saved; H = savedH; S = savedS;
+    c.restore();
+  }
+  c.fillStyle = '#fff'; c.fillRect(w / 2 - 2, 0, 4, h);
+}
+function pause() { if (state !== 'play') return; pausedFrom = state; state = 'paused'; show('pauseOv'); }
+function resume() { if (state !== 'paused') return; state = pausedFrom; hideAll(); }
+
+// ---------- Input ----------
+cv.addEventListener('pointerdown', e => { e.preventDefault(); toggleView(); });
+$('viewBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); toggleView(); });
+document.addEventListener('keydown', e => {
+  if (e.key === ' ' || e.key === 'ArrowUp' || e.key === 'Enter') { e.preventDefault(); if (state === 'play') toggleView(); }
+  if (e.key === 'p' || e.key === 'Escape') state === 'paused' ? resume() : pause();
+});
+$('playBtn').onclick = () => { initAudio(); startLevel(unlockedLevel()); };
+$('mapBtn').onclick = openMap;
+$('mapClose').onclick = goHome;
+$('nextBtn').onclick = () => { initAudio(); startLevel(Math.min(MAX_LEVEL, curLevel + 1)); };
+$('retryBtn').onclick = () => { initAudio(); startLevel(curLevel); };
+$('failRetry').onclick = () => { initAudio(); startLevel(curLevel); };
+$('winMapBtn').onclick = openMap;
+$('failMap').onclick = openMap;
+$('pauseMap').onclick = openMap;
+$('resumeBtn').onclick = resume;
+$('pauseBtn').onclick = () => state === 'paused' ? resume() : pause();
+function syncMute() { $('muteBtn').textContent = muted ? '🔇' : '🔊'; if (master) master.gain.value = muted ? 0 : 1; }
+$('muteBtn').onclick = () => { muted = !muted; store.set('muted', muted); initAudio(); syncMute(); };
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+
+// ---------- Loop ----------
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  if (state !== 'paused') update(dt);
+  render();
+  requestAnimationFrame(loop);
+}
+syncMute(); goHome();
+requestAnimationFrame(loop);
+
+window.__matia = {
+  get state() { return state; }, get view() { return view; }, get hearts() { return hearts; }, get gems() { return gemsGot; },
+  get level() { return curLevel; }, get helped() { return [careHelped, braveHelped]; }, toggleView, startLevel, buildLevel,
+  nextReq() { if (!L) return -1; const hx = heroX(); const o = L.obs.find(o => !o.done); return o ? { req: o.req, d: o.x - hx } : -1; },
+  stars: () => levelStars,
+  // Test helper: advance the game in fixed steps without rendering; bot(api) runs every step.
+  sim(sec, bot) { for (let i = 0; i < sec * 60 && state === 'play'; i++) { if (bot) bot(window.__matia); update(1 / 60); } return state; },
+};
+})();
+</script>
+</body>
+</html>
